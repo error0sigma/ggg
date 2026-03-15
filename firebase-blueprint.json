@@ -1,0 +1,76 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A user of the dBoard application",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The unique user ID from Firebase Auth" },
+        "name": { "type": "string", "description": "User's display name" },
+        "email": { "type": "string", "format": "email", "description": "User's email address" },
+        "avatar": { "type": "string", "description": "URL to the user's avatar image" },
+        "theme": { "type": "string", "enum": ["light", "dark"], "description": "User's preferred theme" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the user was created" }
+      },
+      "required": ["uid", "name", "email", "theme", "createdAt"]
+    },
+    "Board": {
+      "title": "Board",
+      "description": "A collaborative whiteboard",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The unique board ID" },
+        "name": { "type": "string", "description": "The name of the board" },
+        "ownerId": { "type": "string", "description": "The UID of the user who created the board" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the board was created" },
+        "participants": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "List of user UIDs who have accessed this board"
+        }
+      },
+      "required": ["id", "name", "ownerId", "createdAt", "participants"]
+    },
+    "Element": {
+      "title": "Element",
+      "description": "An element on the whiteboard (shape, text, drawing)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The unique element ID" },
+        "type": { "type": "string", "enum": ["rectangle", "circle", "triangle", "line", "arrow", "text", "path"], "description": "The type of the element" },
+        "x": { "type": "number", "description": "X coordinate" },
+        "y": { "type": "number", "description": "Y coordinate" },
+        "width": { "type": "number", "description": "Width of the element" },
+        "height": { "type": "number", "description": "Height of the element" },
+        "fill": { "type": "string", "description": "Fill color" },
+        "stroke": { "type": "string", "description": "Stroke color" },
+        "strokeWidth": { "type": "number", "description": "Stroke width" },
+        "text": { "type": "string", "description": "Text content (if type is text)" },
+        "points": {
+          "type": "array",
+          "items": { "type": "number" },
+          "description": "Points for lines, arrows, or paths"
+        },
+        "fontSize": { "type": "number", "description": "Font size (if type is text)" },
+        "authorId": { "type": "string", "description": "The UID of the user who created the element" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the element was created" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "When the element was last updated" }
+      },
+      "required": ["id", "type", "authorId", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Stores user profiles"
+    },
+    "boards/{boardId}": {
+      "schema": { "$ref": "#/entities/Board" },
+      "description": "Stores whiteboard metadata"
+    },
+    "boards/{boardId}/elements/{elementId}": {
+      "schema": { "$ref": "#/entities/Element" },
+      "description": "Stores elements on a specific whiteboard"
+    }
+  }
+}

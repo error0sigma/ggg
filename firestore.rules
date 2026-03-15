@@ -1,0 +1,97 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidUser() {
+      let data = request.resource.data;
+      return hasOnlyAllowedFields(['uid', 'name', 'email', 'avatar', 'theme', 'createdAt']) &&
+             data.uid == request.auth.uid &&
+             validStringLength('name', 1, 100) &&
+             isValidEmail(data.email) &&
+             (data.avatar is string || !('avatar' in data)) &&
+             (data.theme == 'light' || data.theme == 'dark') &&
+             data.createdAt is string;
+    }
+
+    function isValidBoard() {
+      let data = request.resource.data;
+      return hasOnlyAllowedFields(['id', 'name', 'ownerId', 'createdAt', 'participants']) &&
+             validStringLength('name', 1, 100) &&
+             data.ownerId is string &&
+             data.createdAt is string &&
+             data.participants is list &&
+             data.participants.size() <= 1000;
+    }
+
+    function isValidElement() {
+      let data = request.resource.data;
+      let allowedTypes = ['rectangle', 'circle', 'triangle', 'line', 'arrow', 'text', 'path', 'pencil'];
+      return data.type in allowedTypes &&
+             data.authorId is string &&
+             data.createdAt is string &&
+             data.updatedAt is string &&
+             (!('text' in data) || data.text is string) &&
+             (!('fill' in data) || data.fill is string) &&
+             (!('stroke' in data) || data.stroke is string) &&
+             (!('points' in data) || data.points is list);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+    match /users/{userId} {
+      allow read: if isAuthenticated(); // Allow reading profiles for shared boards
+      allow create: if isOwner(userId) && isValidUser();
+      allow update: if isOwner(userId) && isValidUser() && request.resource.data.uid == resource.data.uid && request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    match /boards/{boardId} {
+      // Allow read if authenticated
+      allow read: if isAuthenticated();
+      
+      // Allow create if authenticated and ownerId is correct
+      allow create: if isAuthenticated() && isValidBoard() && request.resource.data.ownerId == request.auth.uid;
+      
+      // Allow update if authenticated (so users can add themselves to participants)
+      allow update: if isAuthenticated() && isValidBoard() && 
+                    request.resource.data.ownerId == resource.data.ownerId &&
+                    request.resource.data.createdAt == resource.data.createdAt;
+      
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+
+      match /elements/{elementId} {
+        // Allow read/write if authenticated
+        allow read: if isAuthenticated();
+        // We don't strictly enforce board participant check here for simplicity, but we could check get(/databases/$(database)/documents/boards/$(boardId)).data.participants.hasAny([request.auth.uid])
+        allow create: if isAuthenticated() && isValidElement() && request.resource.data.authorId == request.auth.uid;
+        allow update: if isAuthenticated() && isValidElement() && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isAuthenticated();
+      }
+    }
+  }
+}

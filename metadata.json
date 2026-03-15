@@ -1,0 +1,5 @@
+{
+  "name": "dBoard",
+  "description": "A real-time collaborative whiteboard application with drawing tools, shapes, text, and real-time presence.",
+  "requestFramePermissions": []
+}
